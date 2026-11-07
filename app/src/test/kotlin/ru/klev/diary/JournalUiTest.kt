@@ -1,0 +1,56 @@
+package ru.klev.diary
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "ru-rRU-w390dp-h840dp")
+class JournalUiTest {
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    private fun waitFor(label: String) {
+        ui.waitUntil(15000) { ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun createTripAndCheckSections() {
+        waitFor("＋  Добавить рыбалку")
+        ui.onNodeWithText("＋  Добавить рыбалку").performClick()
+        ui.onNodeWithText("Место рыбалки *").performTextInput("Шарташ")
+        ui.onNodeWithText("＋  Добавить улов").performScrollTo().performClick()
+        ui.onNodeWithText("Вид рыбы *").performScrollTo().performTextInput("Окунь")
+        ui.onNodeWithText("Общий вес, г").performScrollTo().performTextInput("350")
+        ui.onNodeWithText("Приманка или наживка").performScrollTo().performTextInput("Блесна")
+        ui.onNodeWithText("Сохранить").performClick()
+        waitFor("Окунь × 1")
+        ui.onNodeWithText("Шарташ").assertExists()
+        ui.onNodeWithText("Статистика").performClick()
+        ui.onNodeWithText("350 г").assertExists()
+        ui.onNodeWithText("Блесна").assertExists()
+        ui.onNodeWithText("Альбом").performClick()
+        ui.onNodeWithText("Окунь").performClick()
+        ui.onNodeWithText("Личный рекорд  ·  350 г").assertExists()
+        ui.onNodeWithText("К рыбалке").performClick()
+        ui.onNodeWithText("Моя рыбалка").assertExists()
+        ui.onNodeWithText("Назад").performClick()
+        ui.onNodeWithText("Места").performClick()
+        ui.onNodeWithText("Шарташ").performClick()
+        ui.onNodeWithText("Окунь × 1").assertExists()
+        ui.onNodeWithText("Поделиться").performScrollTo().performClick()
+        ui.onNodeWithText("Отчёт о рыбалке").assertExists()
+        ui.onNodeWithText("Назад").performClick()
+        ui.onNodeWithText("Снова сюда").performScrollTo().performClick()
+        ui.onNodeWithText("Новая рыбалка").assertExists()
+        ui.onNodeWithText("Шарташ").assertExists()
+        ui.onNodeWithText("Можно сохранить и без улова.").assertExists()
+        ui.onNodeWithText("Назад").performClick()
+        ui.onNode(hasSetTextAction()).performTextInput("карась")
+        ui.onNodeWithText("Нет совпадений. Попробуйте другое слово.").assertExists()
+        ui.onNodeWithText("Сброс").performClick()
+        ui.onNodeWithText("Окунь × 1").assertExists()
+    }
+}

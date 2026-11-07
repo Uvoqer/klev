@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Клёв</string>
+    <color name="lake">#0E2E2D</color>
+    <style name="Theme.Klev" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/lake</item>
+        <item name="android:navigationBarColor">@color/lake</item>
+        <item name="android:statusBarColor">@color/lake</item>
+    </style>
+    <style name="Theme.Klev.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/lake</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/float_mark</item>
+        <item name="postSplashScreenTheme">@style/Theme.Klev</item>
+    </style>
+</resources>
