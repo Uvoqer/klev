@@ -12,6 +12,7 @@ val FishingTrip.json: JSONObject
         put("uid", uid.toString())
         put("place", place)
         put("date", date.toString())
+        archiveOn?.let { put("archiveOn", it.toString()) }
         if (method != Method.SPINNING) put("method", method.name)
         put("finished", finished)
         put("note", note)
@@ -49,6 +50,7 @@ fun FishingTrip.Companion.parse(json: JSONObject): FishingTrip? = try {
             uid = id,
             place = string("place"),
             date = LocalDate.parse(string("date")),
+            archiveOn = if (isNull("archiveOn")) null else LocalDate.parse(string("archiveOn")),
             method = if (!has("method")) Method.SPINNING else Method.valueOf(string("method")),
             finished = if (!has("finished")) false else opt("finished") as? Boolean
                 ?: throw JSONException("finished"),
