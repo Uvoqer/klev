@@ -52,6 +52,20 @@ class DiaryTest {
         assertEquals(first, FishingTrip.parse(json))
     }
 
+    @Test fun archiveUsesLocalDayAndKeepsHistoryAcrossRestarts() {
+        val day = first.date.plusDays(2)
+        val expiring = first.copy(archiveOn = day)
+        storage().save(listOf(expiring, second))
+        val restored = storage().apply { load() }
+        assertEquals(listOf(expiring, second), restored.currentTrips(day.minusDays(1)))
+        assertEquals(listOf(second), restored.currentTrips(day))
+        assertEquals(expiring, restored.get(first.uid))
+        assertEquals(5L, restored.items.summary().fish)
+        assertFalse(second.json.has("archiveOn"))
+        assertEquals(second, FishingTrip.parse(second.json.put("archiveOn", JSONObject.NULL)))
+        assertNull(FishingTrip.parse(second.json.put("archiveOn", "2026-02-31")))
+    }
+
     @Test fun firstStartAndDuplicateId() {
         val s = storage()
         assertEquals(0, s.load())

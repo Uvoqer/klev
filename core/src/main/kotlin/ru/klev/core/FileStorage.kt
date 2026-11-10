@@ -15,6 +15,9 @@ class FileStorage(private val file: File, private val log: LogSink) {
     private val byId = linkedMapOf<UUID, FishingTrip>()
     val items: List<FishingTrip> get() = byId.values.toList()
 
+    // Снимок для дневника. Полная история остаётся доступной для статистики.
+    fun currentTrips(on: java.time.LocalDate) = items.filterNot { it.archivedOn(on) }
+
     fun get(uid: UUID): FishingTrip? = byId[uid]
 
     fun load(): Int {

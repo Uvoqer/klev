@@ -28,9 +28,11 @@ data class FishingTrip(
     val uid: UUID = UUID.randomUUID(),
     val finished: Boolean = false,
     val note: String = "",
-    val catches: List<CatchEntry> = emptyList()
+    val catches: List<CatchEntry> = emptyList(),
+    val archiveOn: LocalDate? = null
 ) {
     init { require(place.isNotBlank()) }
+    fun archivedOn(day: LocalDate): Boolean = archiveOn?.let { !day.isBefore(it) } ?: false
     companion object
 }
 

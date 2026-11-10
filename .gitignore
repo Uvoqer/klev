@@ -12,3 +12,8 @@ captures/
 *.apk
 *.aab
 .DS_Store
+
+/course-local/
+.env
+.env.*
+secrets.properties
