@@ -15,10 +15,14 @@ android {
         versionCode = 2
         versionName = "0.2.0"
     }
+    // The diagnostic source set is never packaged in a regular build.
+    val experiment = providers.gradleProperty("klevProfileFaults").orNull == "true"
+    sourceSets.getByName("debug").java.srcDir(if (experiment) "src/experiment" else "src/healthy")
+    sourceSets.getByName("release").java.srcDir("src/healthy")
     testOptions { unitTests.isIncludeAndroidResources = true }
     buildTypes {
         debug {
-            if (providers.gradleProperty("klevPreview").orNull == "true") {
+            if (experiment || providers.gradleProperty("klevPreview").orNull == "true") {
                 applicationIdSuffix = ".preview"
             }
         }
@@ -33,6 +37,10 @@ android {
     }
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+
+tasks.withType<Test>().configureEach {
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+}
 
 dependencies {
     implementation(project(":core"))

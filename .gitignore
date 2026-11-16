@@ -5,6 +5,9 @@ local.properties
 *.iml
 **/build/
 captures/
+*.hprof
+*.trace
+*.perfetto-trace
 .externalNativeBuild/
 .cxx/
 *.jks

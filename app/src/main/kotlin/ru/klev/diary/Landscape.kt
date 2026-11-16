@@ -108,8 +108,8 @@ fun TabIcon(tab: Int, tint: Color) {
             3 -> {
                 val fish = Path().apply {
                     moveTo(2*d, 12*d)
-                    quadraticBezierTo(9*d, 2*d, 17*d, 12*d)
-                    quadraticBezierTo(9*d, 22*d, 2*d, 12*d)
+                    quadraticTo(9*d, 2*d, 17*d, 12*d)
+                    quadraticTo(9*d, 22*d, 2*d, 12*d)
                     close()
                     moveTo(17*d, 12*d)
                     lineTo(22*d, 7*d)

@@ -23,6 +23,7 @@ class FileStorage(private val file: File, private val log: LogSink) {
     fun load(): Int {
         val restored = linkedMapOf<UUID, FishingTrip>()
         var skipped = 0
+        log.write(if (file.exists()) "Reading journal" else "First start: empty journal")
         if (file.exists()) {
             val rows = try {
                 JSONArray(file.readText())
@@ -51,6 +52,7 @@ class FileStorage(private val file: File, private val log: LogSink) {
     }
 
     fun save(trips: List<FishingTrip>) {
+        log.write("Saving ${trips.size} trips")
         val unique = trips.associateBy { it.uid }
         val rows = JSONArray()
         unique.values.forEach { rows.put(it.json) }
