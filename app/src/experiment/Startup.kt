@@ -1,6 +1,5 @@
 package ru.klev.diary
 
-import android.os.SystemClock
 import timber.log.Timber
 
 // Only in the dedicated preview build for the profiler exercise.
@@ -13,9 +12,9 @@ internal fun MainActivity.onStartup() {
 }
 
 private fun simulateSlowStartup() {
-    val end = SystemClock.elapsedRealtime() + 1800
+    val started = System.nanoTime()
     var value = 0.1
-    while (SystemClock.elapsedRealtime() < end) {
+    while (System.nanoTime() - started < 1_800_000_000L) {
         repeat(4096) { value = kotlin.math.cos(value) }
     }
     Timber.d("CPU exercise finished: %f", value)
