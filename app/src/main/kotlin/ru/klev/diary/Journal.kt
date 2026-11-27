@@ -45,12 +45,16 @@ fun Journal(
     var place by rememberSaveable { mutableStateOf<String?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var archive by rememberSaveable { mutableStateOf(false) }
     val trips = state.trips
+    val day = LocalDate.now()
     val groups = remember(trips) { trips.groupBy { it.place.trim().lowercase() } }
     val activePlace = place?.takeIf { it in groups }
     val byPlace = groups[activePlace] ?: trips
-    val shown = remember(byPlace, search) {
-        if (search.isBlank()) byPlace else byPlace.filter { it.matches(search) }
+    val archived = byPlace.count { it.archivedOn(day) }
+    val showArchive = archive && archived > 0
+    val shown = remember(byPlace, search, day, showArchive) {
+        byPlace.filter { it.archivedOn(day) == showArchive && (search.isBlank() || it.matches(search)) }
     }
     val cards = remember(trips) { trips.album() }
     val summary = remember(trips) { trips.summary() }
@@ -127,7 +131,14 @@ fun Journal(
                                 }
                             )
                         }
-                        if (shown.isEmpty()) item { Text("Нет совпадений. Попробуйте другое слово.", color = Muted) }
+                        if (archived > 0) item {
+                            FilterChip(selected = showArchive, onClick = { archive = !showArchive },
+                                label = { Text(if (showArchive) "К текущим рыбалкам" else "Архив · $archived") })
+                        }
+                        if (shown.isEmpty()) item {
+                            Text(if (search.isBlank()) "Все рыбалки в архиве."
+                                else "Нет совпадений. Попробуйте другое слово.", color = Muted)
+                        }
                         if (activePlace != null) item {
                             InputChip(selected = true, onClick = { place = null },
                                 label = { Text(byPlace.first().place + "   ×") })

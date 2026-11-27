@@ -18,6 +18,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.draw.alpha
 import java.io.Serializable
 import java.time.LocalDate
 import java.util.UUID
@@ -43,17 +45,18 @@ private data class Draft(
     val method: Method,
     val finished: Boolean,
     val note: String,
-    val lines: List<Line>
+    val lines: List<Line>,
+    val archiveOn: LocalDate?
 ) : Serializable {
     constructor(t: FishingTrip?) : this(t?.place.orEmpty(), t?.date ?: LocalDate.now(),
         t?.method ?: Method.SPINNING, t?.finished ?: false, t?.note.orEmpty(),
         t?.catches.orEmpty().map {
             Line(species = it.species, count = it.count.toString(), grams = it.totalGrams?.toString().orEmpty(),
                 bait = it.bait, color = it.color, largest = it.largestGrams?.toString().orEmpty())
-        })
+        }, t?.archiveOn)
     val valid get() = place.isNotBlank() && lines.all { it.valid }
     fun toTrip(id: UUID) = FishingTrip(place.trim(), date, method, id, finished,
-        note.trim(), lines.map { it.toEntry() })
+        note.trim(), lines.map { it.toEntry() }, archiveOn)
 }
 
 @Composable
@@ -75,7 +78,7 @@ fun Editor(trip: FishingTrip?, template: FishingTrip?, saving: Boolean, onBack: 
                 onSave(draft.toTrip(trip?.uid ?: UUID.randomUUID()))
             }) { Text(if (saving) "Сохранение…" else "Сохранить") }
         }
-        LazyColumn(Modifier.widthIn(max = 680.dp).fillMaxWidth().weight(1f), state = list,
+        LazyColumn(Modifier.widthIn(max = 680.dp).fillMaxWidth().weight(1f).alpha(if (draft.finished) .72f else 1f), state = list,
             contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 60.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
@@ -108,6 +111,7 @@ fun Editor(trip: FishingTrip?, template: FishingTrip?, saving: Boolean, onBack: 
                         Text("Рыбалка завершена", Modifier.weight(1f))
                         Switch(draft.finished, { draft = draft.copy(finished = it) })
                     }
+                    ArchiveDate(draft.archiveOn) { draft = draft.copy(archiveOn = it) }
                     HorizontalDivider()
                     Text("Улов", fontSize = 21.sp, fontWeight = FontWeight.Bold)
                     if (draft.lines.isEmpty()) Text("Можно сохранить и без улова.", color = Muted)
@@ -194,3 +198,29 @@ private fun NumberField(label: String, value: String, length: Int, modifier: Mod
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
 }
 
+
+@Composable
+private fun ArchiveDate(date: LocalDate?, select: (LocalDate?) -> Unit) {
+    val context = LocalContext.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = {
+            val day = date ?: LocalDate.now()
+            DatePickerDialog(context, { _, y, m, d -> select(LocalDate.of(y, m + 1, d)) },
+                day.year, day.monthValue - 1, day.dayOfMonth).show()
+        }, modifier = Modifier.weight(1f, fill = false)) {
+            Text(date?.let { "В архив с " + it.format(dayFormat) } ?: "Назначить дату архивации")
+        }
+        if (date != null) TextButton(onClick = { select(null) }) { Text("Убрать") }
+    }
+}
+
+@Preview(widthDp = 360, heightDp = 740, locale = "ru")
+@Preview(widthDp = 840, heightDp = 360, locale = "ru")
+@Preview(widthDp = 1100, heightDp = 850, locale = "ru")
+@Composable
+private fun PreviewEditor() {
+    KlevTheme {
+        Editor(FishingTrip("Шарташ", LocalDate.of(2026, 6, 14), Method.FLOAT, finished = true,
+            note = "Хорошо клевало в камышах. ".repeat(10)), null, false, {}, {})
+    }
+}

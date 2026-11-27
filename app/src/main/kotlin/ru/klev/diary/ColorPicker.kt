@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 
 private val colors = listOf(-1, 0xFFFF873D.toInt(), 0xFFD8F34B.toInt(),
     0xFF40B99B.toInt(), 0xFF7EABFB.toInt(), 0xFFC665EF.toInt())
@@ -30,7 +31,7 @@ fun ColorPicker(color: Int, onColor: (Int) -> Unit) {
             val custom = value == null
             val checked = if (custom) color !in colors else color == value
             val brush = if (custom && !checked) Brush.sweepGradient(spectrum) else SolidColor(Color(value ?: color))
-            Box(Modifier.size(46.dp).semantics {
+            Box(Modifier.size(48.dp).semantics {
                 contentDescription = if (custom) "Свой цвет" else "Цвет ${index + 1}"
                 selected = checked
             }.combinedClickable(onClick = { if (value == null) open = true else onColor(value) },
@@ -85,4 +86,11 @@ fun ColorPicker(color: Int, onColor: (Int) -> Unit) {
             dismissButton = { TextButton(onClick = { open = false }) { Text("Отмена") } }
         )
     }
+}
+
+@Preview(widthDp = 360, locale = "ru")
+@Composable
+private fun PreviewColors() {
+    var color by rememberSaveable { mutableIntStateOf(0xFF0899CA.toInt()) }
+    KlevTheme { ColorPicker(color) { color = it } }
 }
