@@ -17,6 +17,23 @@ class JournalUiTest {
         ui.waitUntil(15000) { ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test fun paletteAndDraftSurviveRecreation() {
+        waitFor("＋  Добавить рыбалку")
+        ui.onNodeWithText("＋  Добавить рыбалку").performClick()
+        ui.onNodeWithText("Место рыбалки *").performTextInput("Озеро")
+        ui.onNodeWithText("＋  Добавить улов").performScrollTo().performClick()
+        val custom = ui.onNodeWithContentDescription("Свой цвет")
+        custom.performScrollTo().performTouchInput { longClick() }
+        ui.onNodeWithText("Готово").performClick()
+        custom.performScrollTo().performClick()
+        ui.onNodeWithText("Яркость").assertExists()
+        ui.onNodeWithText("Отмена").performClick()
+        ui.activityRule.scenario.recreate()
+        waitFor("Сохранить")
+        ui.onNodeWithText("Озеро").performScrollTo().assertExists()
+        ui.onNodeWithContentDescription("Свой цвет").performScrollTo().assertExists()
+    }
+
     @Test fun createTripAndCheckSections() {
         waitFor("＋  Добавить рыбалку")
         ui.onNodeWithText("＋  Добавить рыбалку").performClick()

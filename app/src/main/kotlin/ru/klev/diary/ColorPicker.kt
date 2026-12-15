@@ -1,6 +1,8 @@
 package ru.klev.diary
 
 import android.graphics.Color as AndroidColor
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
@@ -51,7 +53,20 @@ fun ColorPicker(color: Int, onColor: (Int) -> Unit) {
         var saturation by rememberSaveable { mutableFloatStateOf(hsv[1]) }
         var brightness by rememberSaveable { mutableFloatStateOf(hsv[2]) }
         val pick = Color.hsv(hue, saturation, brightness)
-        AlertDialog(onDismissRequest = { open = false }, title = { Text("Цвет приманки") },
+        // Разворот от правого нижнего угла с пружинным отскоком.
+        val reveal = remember { Animatable(0f) }
+        LaunchedEffect(reveal) {
+            reveal.animateTo(1f, spring(dampingRatio = .58f, stiffness = 145f))
+        }
+        AlertDialog(onDismissRequest = { open = false },
+            modifier = Modifier.graphicsLayer {
+                val progress = reveal.value
+                transformOrigin = TransformOrigin(.85f, .9f)
+                scaleX = .2f + .8f * progress
+                scaleY = scaleX
+                rotationZ = (progress - 1f) * 32f
+                alpha = (progress * 2f).coerceIn(0f, 1f)
+            }, title = { Text("Цвет приманки") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

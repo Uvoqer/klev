@@ -42,6 +42,13 @@ fun KlevTheme(content: @Composable () -> Unit) {
     )
 }
 
+private object Routes {
+    const val JOURNAL = "journal"
+    const val EDIT = "edit?id={id}&source={source}"
+    fun edit(id: java.util.UUID?) = if (id == null) "edit" else "edit?id=$id"
+    fun repeat(source: java.util.UUID) = "edit?source=$source"
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -64,7 +71,7 @@ private fun KlevRoot(vm: JournalViewModel) {
     LaunchedEffect(vm, nav) {
         vm.events.collect { event ->
             when (event) {
-                Event.Saved -> nav.popBackStack("journal", false)
+                Event.Saved -> nav.popBackStack(Routes.JOURNAL, false)
                 is Event.Message -> launch { snack.showSnackbar(event.text) }
             }
         }
@@ -81,17 +88,17 @@ private fun KlevRoot(vm: JournalViewModel) {
                     Text("Не удалось открыть дневник")
                     Button(onClick = vm::load) { Text("Повторить") }
                 }
-                else -> NavHost(nav, startDestination = "journal") {
-                    composable("journal") {
+                else -> NavHost(nav, startDestination = Routes.JOURNAL) {
+                    composable(Routes.JOURNAL) {
                         Journal(state, onEdit = { id ->
-                            nav.navigate(if (id == null) "edit" else "edit?id=$id") {
+                            nav.navigate(Routes.edit(id)) {
                                 launchSingleTop = true
                             }
                         }, onDelete = vm::delete, onRepeat = { source ->
-                            nav.navigate("edit?source=$source") { launchSingleTop = true }
+                            nav.navigate(Routes.repeat(source)) { launchSingleTop = true }
                         })
                     }
-                    composable("edit?id={id}&source={source}", arguments = listOf(
+                    composable(Routes.EDIT, arguments = listOf(
                         navArgument("source") { type = NavType.StringType; nullable = true; defaultValue = null },
                         navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null }
                     )) { entry ->
