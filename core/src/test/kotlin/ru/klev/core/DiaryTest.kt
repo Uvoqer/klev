@@ -114,9 +114,26 @@ class DiaryTest {
 
     @Test fun reducerKeepsListWhileSaving() {
         val state = JournalState(listOf(first), Phase.READY)
-        val writing = reduce(state, JournalAction.Writing)
+        val writing = reduce(state, JournalAction.Save(first))
         assertEquals(state.copy(phase = Phase.SAVING), writing)
         assertEquals(state, reduce(writing, JournalAction.WriteFinished))
+    }
+
+    @Test fun delayedFirstResultCannotReplaceNewerData() = runBlocking {
+        var state = reduce(reduce(JournalState(), JournalAction.Load), JournalAction.Load)
+        var naive = emptyList<FishingTrip>()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        fun reply(id: Long, trip: FishingTrip) {
+            naive = listOf(trip)
+            state = reduce(state, JournalAction.Loaded(id, 0, naive))
+        }
+        val slow = async { gate.await(); reply(1, first) }
+        val fast = async { reply(2, second); gate.complete(Unit) }
+        fast.await()
+        slow.await()
+        assertEquals(listOf(first), naive)
+        assertEquals(listOf(second), state.trips)
+        assertEquals(state, reduce(state, JournalAction.LoadFailed(1)))
     }
 
     @Test fun parallelWritesAreSerializedAndPersisted() = runBlocking {

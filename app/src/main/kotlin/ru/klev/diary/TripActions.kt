@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -18,17 +17,17 @@ import androidx.compose.ui.unit.sp
 import ru.klev.core.*
 
 @Composable
-fun TripActions(trip: FishingTrip, repeatTrip: () -> Unit) {
-    var sharing by rememberSaveable { mutableStateOf(false) }
+fun TripActions(trip: FishingTrip, repeatTrip: () -> Unit, state: JournalState, send: (JournalAction) -> Unit) {
+    val sharing = state.report == trip.uid
     val context = LocalContext.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         TextButton(onClick = repeatTrip, modifier = Modifier.weight(1f)) { Text("Снова сюда") }
-        TextButton(onClick = { sharing = true }, modifier = Modifier.weight(1f)) { Text("Поделиться") }
+        TextButton(onClick = { send(JournalAction.Report(trip.uid)) }, modifier = Modifier.weight(1f)) { Text("Поделиться") }
     }
     if (sharing) {
-        var includePlace by rememberSaveable { mutableStateOf(false) }
+        val includePlace = state.includePlace
         val text = trip.report(includePlace)
-        AlertDialog(onDismissRequest = { sharing = false }, title = { Text("Отчёт о рыбалке") },
+        AlertDialog(onDismissRequest = { send(JournalAction.Report(null)) }, title = { Text("Отчёт о рыбалке") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(text, color = Foam, lineHeight = 24.sp)
@@ -36,7 +35,7 @@ fun TripActions(trip: FishingTrip, repeatTrip: () -> Unit) {
                     HorizontalDivider()
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Указать место", Modifier.weight(1f))
-                        Switch(includePlace, { includePlace = it })
+                        Switch(includePlace, { send(JournalAction.IncludePlace(it)) })
                     }
                     Text("Заметки и приманки останутся в дневнике.", color = Muted)
                 }
@@ -49,20 +48,19 @@ fun TripActions(trip: FishingTrip, repeatTrip: () -> Unit) {
                     }
                     try {
                         context.startActivity(Intent.createChooser(send, "Поделиться отчётом"))
-                        sharing = false
+                        send(JournalAction.Report(null))
                     } catch (_: ActivityNotFoundException) {
                         Toast.makeText(context, "Нет приложения для отправки", Toast.LENGTH_SHORT).show()
                     }
                 }) { Text("Выбрать приложение") }
             },
-            dismissButton = { TextButton(onClick = { sharing = false }) { Text("Назад") } }
+            dismissButton = { TextButton(onClick = { send(JournalAction.Report(null)) }) { Text("Назад") } }
         )
     }
 }
 
 @Composable
-fun BaitPanel(trips: List<FishingTrip>) {
-    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+fun BaitPanel(trips: List<FishingTrip>, chosen: String?, send: (JournalAction) -> Unit) {
     val places = remember(trips) { trips.groupBy { it.place.trim().lowercase() } }
     val active = chosen?.takeIf { it in places }
     val ranking = remember(active, trips) { (places[active] ?: trips).flatMap { it.catches }.baitRanking() }
@@ -70,9 +68,9 @@ fun BaitPanel(trips: List<FishingTrip>) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("На что клевало", fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = active == null, onClick = { chosen = null }, label = { Text("Все места") })
+                FilterChip(selected = active == null, onClick = { send(JournalAction.BaitPlace(null)) }, label = { Text("Все места") })
                 for ((key, group) in places) {
-                    FilterChip(selected = active == key, onClick = { chosen = key }, label = { Text(group.first().place) })
+                    FilterChip(selected = active == key, onClick = { send(JournalAction.BaitPlace(key)) }, label = { Text(group.first().place) })
                 }
             }
             if (ranking.isEmpty()) Text("Укажите приманку в улове, чтобы сравнить результаты.", color = Muted)

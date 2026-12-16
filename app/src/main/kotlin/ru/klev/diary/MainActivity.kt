@@ -88,13 +88,13 @@ private fun KlevRoot(vm: JournalViewModel) {
                     Text("Не удалось открыть дневник")
                     Button(onClick = vm::load) { Text("Повторить") }
                 }
-                else -> NavHost(nav, startDestination = Routes.JOURNAL) {
+                Phase.READY, Phase.SAVING, Phase.DELETING -> NavHost(nav, startDestination = Routes.JOURNAL) {
                     composable(Routes.JOURNAL) {
                         Journal(state, onEdit = { id ->
                             nav.navigate(Routes.edit(id)) {
                                 launchSingleTop = true
                             }
-                        }, onDelete = vm::delete, onRepeat = { source ->
+                        }, send = vm::dispatch, onDelete = vm::delete, onRepeat = { source ->
                             nav.navigate(Routes.repeat(source)) { launchSingleTop = true }
                         })
                     }
@@ -109,12 +109,14 @@ private fun KlevRoot(vm: JournalViewModel) {
                         } else {
                             val source = entry.arguments?.getString("source")
                             val template = state.trips.find { it.uid.toString() == source }
-                            Editor(trip, template, state.phase == Phase.SAVING,
+                            Editor(trip, template, state.phase != Phase.READY,
                                 onBack = { nav.popBackStack() }, onSave = vm::save)
                         }
                     }
                 }
             }
+            if (state.phase == Phase.DELETING) LinearProgressIndicator(
+                Modifier.fillMaxWidth().align(Alignment.TopCenter))
         }
     }
 }

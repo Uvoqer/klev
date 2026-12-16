@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
@@ -42,46 +43,46 @@ class JournalViewModel(private val repository: TripRepository) : ViewModel() {
     val events = messages.receiveAsFlow()
 
     init {
-        viewModelScope.launch {
-            repository.trips.collect { dispatch(JournalAction.Received(it)) }
+        viewModelScope.launch(CoroutineName("observe-trips")) {
+            repository.trips.collect { if (current.value.phase != Phase.LOADING) dispatch(JournalAction.Received(it)) }
         }
         load()
     }
 
-    private fun dispatch(action: JournalAction) {
+    fun dispatch(action: JournalAction) {
         current.update { reduce(it, action) }
     }
 
     fun load() {
         dispatch(JournalAction.Load)
-        viewModelScope.launch {
+        val id = current.value.request
+        viewModelScope.launch(CoroutineName("load-trips")) {
             try {
                 val skipped = repository.load()
-                dispatch(JournalAction.Received(repository.trips.first()))
-                dispatch(JournalAction.Loaded(skipped))
+                dispatch(JournalAction.Loaded(id, skipped, repository.trips.first()))
             } catch (e: IOException) {
                 Timber.e(e, "Reading journal")
-                dispatch(JournalAction.LoadFailed)
+                dispatch(JournalAction.LoadFailed(id))
             }
         }
     }
 
-    fun save(trip: FishingTrip) = write(Event.Saved) { repository.save(trip) }
+    fun save(trip: FishingTrip) = write(JournalAction.Save(trip), Event.Saved) { repository.save(trip) }
 
-    fun delete(id: UUID) = write(Event.Message("Рыбалка удалена")) { repository.delete(id) }
+    fun delete(id: UUID) = write(JournalAction.Delete(id), Event.Message("Рыбалка удалена")) { repository.delete(id) }
 
-    private fun write(success: Event, operation: suspend () -> Unit) {
+    private fun write(action: JournalAction, success: Event, operation: suspend () -> Unit) {
         if (current.value.phase != Phase.READY) return
-        dispatch(JournalAction.Writing)
-        viewModelScope.launch {
+        dispatch(action)
+        viewModelScope.launch(CoroutineName("write-trip")) {
             val result = try {
                 operation()
+                dispatch(JournalAction.WriteFinished)
                 success
             } catch (e: IOException) {
+                dispatch(JournalAction.WriteFailed)
                 Timber.e(e, "Writing journal")
                 Event.Message("Не удалось сохранить изменения. Проверьте свободное место.")
-            } finally {
-                dispatch(JournalAction.WriteFinished)
             }
             messages.send(result)
         }

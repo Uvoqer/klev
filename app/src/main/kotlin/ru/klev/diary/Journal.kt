@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,14 +37,14 @@ internal fun weight(grams: Long): String = when {
 
 @Composable
 fun Journal(
-    state: JournalState, onEdit: (UUID?) -> Unit, onDelete: (UUID) -> Unit, onRepeat: (UUID) -> Unit
+    state: JournalState, onEdit: (UUID?) -> Unit, onDelete: (UUID) -> Unit, onRepeat: (UUID) -> Unit,
+    send: (JournalAction) -> Unit
 ) {
     val sections = listOf("Дневник", "Места", "Статистика", "Альбом")
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    var place by rememberSaveable { mutableStateOf<String?>(null) }
-    var search by rememberSaveable { mutableStateOf("") }
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    var archive by rememberSaveable { mutableStateOf(false) }
+    val tab = state.tab
+    val place = state.place
+    val search = state.search
+    val archive = state.archive
     val trips = state.trips
     val day = LocalDate.now()
     val groups = remember(trips) { trips.groupBy { it.place.trim().lowercase() } }
@@ -66,9 +65,7 @@ fun Journal(
             NavigationBar(windowInsets = WindowInsets(0,0,0,0), containerColor = Panel) {
                 sections.forEachIndexed { index, text ->
                     NavigationBarItem(selected = tab == index, onClick = {
-                        search = ""
-                        tab = index
-                        place = null
+                        send(JournalAction.Section(index))
                     }, icon = { TabIcon(index, if (tab == index) Mint else Muted) },
                         label = { Text(text, fontSize = 11.sp, maxLines = 1) })
                 }
@@ -98,7 +95,7 @@ fun Journal(
                     Text("Пропущено повреждённых записей — ${state.skipped}. Исходный файл сохранён в trips.json.bak.",
                         color = Orange)
                 }
-                if (tab == 3) albumPage(cards, onEdit)
+                if (tab == 3) albumPage(cards, onEdit, state.species, send)
                 else if (trips.isEmpty()) {
                     item {
                         Column(Modifier.fillMaxWidth().padding(vertical = 28.dp),
@@ -122,17 +119,17 @@ fun Journal(
                     0 -> {
                         item {
                             OutlinedTextField(
-                                value = search, onValueChange = { search = it },
+                                value = search, onValueChange = { send(JournalAction.Search(it)) },
                                 singleLine = true, modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(18.dp),
                                 placeholder = { Text("Место, рыба, приманка или заметка", fontSize = 14.sp) },
                                 trailingIcon = {
-                                    if (search.isNotEmpty()) TextButton(onClick = { search = "" }) { Text("Сброс") }
+                                    if (search.isNotEmpty()) TextButton(onClick = { send(JournalAction.Search("")) }) { Text("Сброс") }
                                 }
                             )
                         }
                         if (archived > 0) item {
-                            FilterChip(selected = showArchive, onClick = { archive = !showArchive },
+                            FilterChip(selected = showArchive, onClick = { send(JournalAction.Archive(!showArchive)) },
                                 label = { Text(if (showArchive) "К текущим рыбалкам" else "Архив · $archived") })
                         }
                         if (shown.isEmpty()) item {
@@ -140,17 +137,18 @@ fun Journal(
                                 else "Нет совпадений. Попробуйте другое слово.", color = Muted)
                         }
                         if (activePlace != null) item {
-                            InputChip(selected = true, onClick = { place = null },
+                            InputChip(selected = true, onClick = { send(JournalAction.Section(0)) },
                                 label = { Text(byPlace.first().place + "   ×") })
                         }
                         items(shown, key = { it.uid.toString() }) { trip ->
-                            TripRow(trip, { onEdit(trip.uid) }, { selected = trip.uid.toString() }, { onRepeat(trip.uid) })
+                            TripRow(trip, { onEdit(trip.uid) }, { send(JournalAction.Confirm(trip.uid)) },
+                                { onRepeat(trip.uid) }, state, send)
                         }
                     }
                     1 -> items(groups.keys.sorted(), key = { it }) { name ->
                         val group = groups.getValue(name)
                         val result = group.summary()
-                        Surface(onClick = { place = name; search = ""; tab = 0 }, color = Panel,
+                        Surface(onClick = { send(JournalAction.Section(0, name)) }, color = Panel,
                             shape = RoundedCornerShape(20.dp)) {
                             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(group.first().place, fontWeight = FontWeight.Bold, fontSize = 20.sp)
@@ -161,7 +159,7 @@ fun Journal(
                     }
                     else -> {
                         item { Totals(summary) }
-                        item { BaitPanel(trips) }
+                        item { BaitPanel(trips, state.baitPlace, send) }
                         if (summary.species.isNotEmpty()) item {
                             Text("По видам рыбы", fontSize = 19.sp, fontWeight = FontWeight.Bold)
                         }
@@ -183,17 +181,17 @@ fun Journal(
             }
         }
     }
-    trips.find { it.uid.toString() == selected }?.let { trip ->
+    trips.find { it.uid == state.deleting }?.let { trip ->
         AlertDialog(
-            onDismissRequest = { selected = null },
+            onDismissRequest = { send(JournalAction.Confirm(null)) },
             title = { Text("Удалить рыбалку?") },
             text = { Text("${trip.place}, ${trip.date.format(dayFormat)}. Запись и весь улов будут удалены.") },
             confirmButton = {
-                TextButton(onClick = { selected = null; onDelete(trip.uid) }) {
+                TextButton(onClick = { onDelete(trip.uid) }) {
                     Text("Удалить", color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { selected = null }) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { send(JournalAction.Confirm(null)) }) { Text("Отмена") } }
         )
     }
 }
@@ -219,7 +217,8 @@ private fun Totals(summary: Summary) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TripRow(trip: FishingTrip, edit: () -> Unit, delete: () -> Unit, repeatTrip: () -> Unit) {
+private fun TripRow(trip: FishingTrip, edit: () -> Unit, delete: () -> Unit, repeatTrip: () -> Unit,
+                    state: JournalState, send: (JournalAction) -> Unit) {
     val swipe = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
         if (value == SwipeToDismissBoxValue.EndToStart) delete()
         false
@@ -254,7 +253,7 @@ private fun TripRow(trip: FishingTrip, edit: () -> Unit, delete: () -> Unit, rep
                         fish.totalGrams?.let { Text(weight(it.toLong()), color = Orange) }
                     }
                 }
-                TripActions(trip, repeatTrip)
+                TripActions(trip, repeatTrip, state, send)
             }
         }
     }
@@ -265,5 +264,5 @@ private fun TripRow(trip: FishingTrip, edit: () -> Unit, delete: () -> Unit, rep
 private fun PreviewJournal() {
     val trip = FishingTrip("Шарташ", LocalDate.of(2026, 6, 14), Method.SPINNING,
         note = "На рассвете у камышей", catches = listOf(CatchEntry("Окунь", 3, 840, "Виброхвост", 0xFF83CC62.toInt())))
-    KlevTheme { Journal(JournalState(listOf(trip), Phase.READY), {}, {}, {}) }
+    KlevTheme { Journal(JournalState(listOf(trip), Phase.READY), {}, {}, {}, {}) }
 }

@@ -7,7 +7,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -16,7 +15,8 @@ import androidx.compose.ui.unit.sp
 import ru.klev.core.*
 import java.util.UUID
 
-fun LazyListScope.albumPage(cards: List<SpeciesCard>, onEdit: (UUID?) -> Unit) {
+fun LazyListScope.albumPage(cards: List<SpeciesCard>, onEdit: (UUID?) -> Unit,
+                           selected: String?, send: (JournalAction) -> Unit) {
     val unlocked = cards.count { it.count > 0 && it.name in starterSpecies }
     item {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -30,7 +30,7 @@ fun LazyListScope.albumPage(cards: List<SpeciesCard>, onEdit: (UUID?) -> Unit) {
     items(cards.chunked(2)) { row ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEach { card ->
-                key(card.name) { SpeciesTile(card, Modifier.weight(1f), onEdit) }
+                key(card.name) { SpeciesTile(card, Modifier.weight(1f), onEdit, selected == card.name, send) }
             }
             if (row.size == 1) Spacer(Modifier.weight(1f))
         }
@@ -38,10 +38,10 @@ fun LazyListScope.albumPage(cards: List<SpeciesCard>, onEdit: (UUID?) -> Unit) {
 }
 
 @Composable
-private fun SpeciesTile(card: SpeciesCard, modifier: Modifier, onEdit: (UUID?) -> Unit) {
-    var details by rememberSaveable(card.name) { mutableStateOf(false) }
+private fun SpeciesTile(card: SpeciesCard, modifier: Modifier, onEdit: (UUID?) -> Unit,
+                        details: Boolean, send: (JournalAction) -> Unit) {
     val caught = card.count > 0
-    Surface(onClick = { details = true }, modifier = modifier,
+    Surface(onClick = { send(JournalAction.Species(card.name)) }, modifier = modifier,
         color = if (caught) Color(0xFF173738) else Panel, shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(12.dp)) {
             Text(card.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (caught) Foam else Muted)
@@ -56,7 +56,7 @@ private fun SpeciesTile(card: SpeciesCard, modifier: Modifier, onEdit: (UUID?) -
     }
     if (details) {
         val record = card.record
-        AlertDialog(onDismissRequest = { details = false }, title = { Text(card.name) },
+        AlertDialog(onDismissRequest = { send(JournalAction.Species(null)) }, title = { Text(card.name) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     FishArt(card.name, caught)
@@ -75,10 +75,10 @@ private fun SpeciesTile(card: SpeciesCard, modifier: Modifier, onEdit: (UUID?) -
                 }
             },
             confirmButton = {
-                if (record != null) TextButton(onClick = { details = false; onEdit(record.tripId) }) {
+                if (record != null) TextButton(onClick = { send(JournalAction.Species(null)); onEdit(record.tripId) }) {
                     Text("К рыбалке")
-                } else TextButton(onClick = { details = false; onEdit(null) }) { Text("Новая рыбалка") }
+                } else TextButton(onClick = { send(JournalAction.Species(null)); onEdit(null) }) { Text("Новая рыбалка") }
             },
-            dismissButton = { TextButton(onClick = { details = false }) { Text("Закрыть") } })
+            dismissButton = { TextButton(onClick = { send(JournalAction.Species(null)) }) { Text("Закрыть") } })
     }
 }
