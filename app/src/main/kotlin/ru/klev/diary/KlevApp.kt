@@ -9,6 +9,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -27,7 +29,11 @@ class KlevApp : Application() {
 
 class AppGraph(context: Context) {
     private val storage = FileStorage(File(context.filesDir, "trips.json")) { Timber.d(it) }
-    private val repository = LocalRepository(storage, Dispatchers.IO)
+    private val cache = LocalRepository(storage, Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("klev"))
+    private val log = LogSink { Timber.d(it) }
+    private val service = StubService(log, latency = 450, failEvery = 3)
+    private val repository = StubRepository(cache, service, scope, log)
     val factory = viewModelFactory { initializer { JournalViewModel(repository) } }
 }
 
@@ -45,6 +51,9 @@ class JournalViewModel(private val repository: TripRepository) : ViewModel() {
     init {
         viewModelScope.launch(CoroutineName("observe-trips")) {
             repository.trips.collect { if (current.value.phase != Phase.LOADING) dispatch(JournalAction.Received(it)) }
+        }
+        viewModelScope.launch(CoroutineName("network-notices")) {
+            repository.notices.collect { messages.send(Event.Message(it)) }
         }
         load()
     }
