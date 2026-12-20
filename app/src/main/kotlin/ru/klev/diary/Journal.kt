@@ -91,6 +91,17 @@ fun Journal(
                         else -> "За всё время"
                     })
                 }
+                if (tab == 2) item {
+                    OutlinedButton(onClick = { send(JournalAction.SyncDialog(true)) }) {
+                        Text(when (state.sync) {
+                            SyncStatus.LOCAL -> "Синхронизация"
+                            SyncStatus.CURRENT -> "Синхронизировано"
+                            SyncStatus.SYNCING -> "Синхронизация…"
+                            SyncStatus.RETRYING -> "Повторяем синхронизацию"
+                            SyncStatus.SIGN_IN -> "Войти повторно"
+                        })
+                    }
+                }
                 if (state.skipped > 0) item {
                     Text("Пропущено повреждённых записей — ${state.skipped}. Исходный файл сохранён в trips.json.bak.",
                         color = Orange)

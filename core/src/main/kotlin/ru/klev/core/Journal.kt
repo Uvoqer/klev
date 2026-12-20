@@ -17,10 +17,14 @@ data class JournalState(
     val baitPlace: String? = null,
     val species: String? = null,
     val report: UUID? = null,
-    val includePlace: Boolean = false
+    val includePlace: Boolean = false,
+    val syncDialog: Boolean = false,
+    val sync: SyncStatus = SyncStatus.LOCAL
 )
 
 sealed interface JournalAction {
+    data class SyncDialog(val show: Boolean) : JournalAction
+    data class Sync(val status: SyncStatus) : JournalAction
     data object Load : JournalAction
     data class Loaded(val id: Long, val skipped: Int, val trips: List<FishingTrip>) : JournalAction
     data class LoadFailed(val id: Long) : JournalAction
@@ -40,6 +44,8 @@ sealed interface JournalAction {
 }
 
 fun reduce(state: JournalState, action: JournalAction): JournalState = when (action) {
+    is JournalAction.SyncDialog -> state.copy(syncDialog = action.show)
+    is JournalAction.Sync -> state.copy(sync = action.status)
     JournalAction.Load -> state.copy(phase = Phase.LOADING, request = state.request + 1)
     is JournalAction.Loaded -> if (action.id != state.request) state else
         state.copy(phase = Phase.READY, skipped = action.skipped, trips = action.trips)

@@ -32,9 +32,16 @@ class AppGraph(context: Context) {
     private val cache = LocalRepository(storage, Dispatchers.IO)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("klev"))
     private val log = LogSink { Timber.d(it) }
-    private val service = StubService(log, latency = 450, failEvery = 3)
-    private val repository = StubRepository(cache, service, scope, log)
-    val factory = viewModelFactory { initializer { JournalViewModel(repository) } }
+    private val repository = SyncRepository(cache, Outbox(File(context.filesDir, "changes.json")),
+        scope, Dispatchers.IO, java.time.Clock.systemUTC(), retryMillis = 15_000, log = log)
+    private val createBackend: (Scheme, String) -> Backend = { scheme, token ->
+        val prefs = context.getSharedPreferences("installation", Context.MODE_PRIVATE)
+        val device = prefs.getString("device", null)?.let(UUID::fromString)
+            ?: UUID.randomUUID().also { prefs.edit().putString("device", it.toString()).apply() }
+        val failures = if (BuildConfig.DEBUG) BuildConfig.FAIL_PERCENT else 0
+        CourseBackend(courseApi(scheme, token, failPercent = failures), device)
+    }
+    val factory = viewModelFactory { initializer { JournalViewModel(repository, createBackend) } }
 }
 
 sealed interface Event {
@@ -42,7 +49,10 @@ sealed interface Event {
     data class Message(val text: String) : Event
 }
 
-class JournalViewModel(private val repository: TripRepository) : ViewModel() {
+class JournalViewModel(
+    private val repository: SyncRepository,
+    private val createBackend: (Scheme, String) -> Backend
+) : ViewModel() {
     private val current = MutableStateFlow(JournalState())
     val state = current.asStateFlow()
     private val messages = Channel<Event>(Channel.BUFFERED)
@@ -55,7 +65,27 @@ class JournalViewModel(private val repository: TripRepository) : ViewModel() {
         viewModelScope.launch(CoroutineName("network-notices")) {
             repository.notices.collect { messages.send(Event.Message(it)) }
         }
+        viewModelScope.launch(CoroutineName("sync-status")) {
+            repository.sync.collect { dispatch(JournalAction.Sync(it)) }
+        }
         load()
+    }
+
+    fun connect(scheme: Scheme, token: String) {
+        viewModelScope.launch(CoroutineName("connect")) {
+            try {
+                repository.connect(createBackend(scheme, token))
+            } catch (e: IOException) {
+                Timber.w(e, "Could not start sync")
+                messages.send(Event.Message("Не удалось открыть очередь синхронизации"))
+            }
+        }
+    }
+
+    fun refresh() = repository.refresh()
+
+    fun disconnect() {
+        viewModelScope.launch { repository.disconnect() }
     }
 
     fun dispatch(action: JournalAction) {

@@ -76,6 +76,9 @@ private fun KlevRoot(vm: JournalViewModel) {
             }
         }
     }
+    if (state.syncDialog) SyncDialog(state.sync,
+        close = { vm.dispatch(JournalAction.SyncDialog(false)) },
+        connect = vm::connect, disconnect = vm::disconnect, refresh = vm::refresh)
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
         contentWindowInsets = WindowInsets.safeDrawing

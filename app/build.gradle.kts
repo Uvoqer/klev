@@ -12,8 +12,15 @@ android {
         applicationId = "ru.klev.diary"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
+        val failPercent = providers.gradleProperty("klevFailPercent").orNull?.toInt() ?: 0
+        require(failPercent in 0..100)
+        buildConfigField("int", "FAIL_PERCENT", failPercent.toString())
+        val client = providers.gradleProperty("klevYandexId").orNull.orEmpty()
+        require(client.matches(Regex("[a-zA-Z0-9_-]*")))
+        manifestPlaceholders["YANDEX_CLIENT_ID"] = client.ifEmpty { "disabled" }
+        buildConfigField("boolean", "HAS_YANDEX_ID", client.isNotEmpty().toString())
     }
     // The diagnostic source set is never packaged in a regular build.
     val experiment = providers.gradleProperty("klevProfileFaults").orNull == "true"
@@ -55,6 +62,11 @@ dependencies {
     implementation(libs.lifecycle.vm)
     implementation(libs.splash)
     implementation(libs.timber)
+    implementation(libs.retrofit)
+    implementation(libs.gson)
+    implementation(libs.okhttp)
+    implementation(libs.yandex)
+    testImplementation(libs.mockwebserver)
     implementation(libs.coroutines.android)
     testImplementation(libs.junit)
     testImplementation(libs.compose.test)
