@@ -1,4 +1,5 @@
 plugins {
+    alias(libs.plugins.ksp)
     alias(libs.plugins.android)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose)
@@ -12,8 +13,8 @@ android {
         applicationId = "ru.klev.diary"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         val failPercent = providers.gradleProperty("klevFailPercent").orNull?.toInt() ?: 0
         require(failPercent in 0..100)
         buildConfigField("int", "FAIL_PERCENT", failPercent.toString())
@@ -26,6 +27,7 @@ android {
     val experiment = providers.gradleProperty("klevProfileFaults").orNull == "true"
     sourceSets.getByName("debug").java.srcDir(if (experiment) "src/experiment" else "src/healthy")
     sourceSets.getByName("release").java.srcDir("src/healthy")
+    sourceSets.getByName("test").assets.srcDir("schemas")
     testOptions { unitTests.isIncludeAndroidResources = true }
     buildTypes {
         debug {
@@ -49,7 +51,13 @@ tasks.withType<Test>().configureEach {
     systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
 }
 
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
 dependencies {
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
+    testImplementation(libs.room.testing)
     implementation(project(":core"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

@@ -3,6 +3,7 @@ package ru.klev.diary
 import android.app.Application
 import android.content.Context
 import androidx.lifecycle.ViewModel
+import androidx.room.Room
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -29,9 +30,10 @@ class KlevApp : Application() {
 
 class AppGraph(context: Context) {
     private val storage = FileStorage(File(context.filesDir, "trips.json")) { Timber.d(it) }
-    private val cache = LocalRepository(storage, Dispatchers.IO)
+    private val database = Room.databaseBuilder(context, JournalDatabase::class.java, "journal.db").build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("klev"))
     private val log = LogSink { Timber.d(it) }
+    private val cache = RoomCache(database.trips(), storage, Dispatchers.IO, log)
     private val repository = SyncRepository(cache, Outbox(File(context.filesDir, "changes.json")),
         scope, Dispatchers.IO, java.time.Clock.systemUTC(), retryMillis = 15_000, log = log)
     private val createBackend: (Scheme, String) -> Backend = { scheme, token ->
@@ -59,9 +61,6 @@ class JournalViewModel(
     val events = messages.receiveAsFlow()
 
     init {
-        viewModelScope.launch(CoroutineName("observe-trips")) {
-            repository.trips.collect { if (current.value.phase != Phase.LOADING) dispatch(JournalAction.Received(it)) }
-        }
         viewModelScope.launch(CoroutineName("network-notices")) {
             repository.notices.collect { messages.send(Event.Message(it)) }
         }
@@ -98,7 +97,16 @@ class JournalViewModel(
         viewModelScope.launch(CoroutineName("load-trips")) {
             try {
                 val skipped = repository.load()
-                dispatch(JournalAction.Loaded(id, skipped, repository.trips.first()))
+                repository.trips
+                    .catch { failure ->
+                        Timber.e(failure, "Observing journal")
+                        dispatch(JournalAction.LoadFailed(id))
+                    }
+                    .takeWhile { id == current.value.request }
+                    .collect { trips ->
+                        if (current.value.phase == Phase.LOADING) dispatch(JournalAction.Loaded(id, skipped, trips))
+                        else dispatch(JournalAction.Received(trips))
+                    }
             } catch (e: IOException) {
                 Timber.e(e, "Reading journal")
                 dispatch(JournalAction.LoadFailed(id))
