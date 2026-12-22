@@ -2,6 +2,7 @@ package ru.klev.diary
 
 import android.app.Application
 import android.content.Context
+import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import androidx.room.Room
 import androidx.lifecycle.viewModelScope
@@ -30,7 +31,8 @@ class KlevApp : Application() {
 
 class AppGraph(context: Context) {
     private val storage = FileStorage(File(context.filesDir, "trips.json")) { Timber.d(it) }
-    private val database = Room.databaseBuilder(context, JournalDatabase::class.java, "journal.db").build()
+    private val database = Room.databaseBuilder(context, JournalDatabase::class.java, "journal.db")
+        .addMigrations(MIGRATION_1_2).build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("klev"))
     private val log = LogSink { Timber.d(it) }
     private val cache = RoomCache(database.trips(), storage, Dispatchers.IO, log)
@@ -39,7 +41,7 @@ class AppGraph(context: Context) {
     private val createBackend: (Scheme, String) -> Backend = { scheme, token ->
         val prefs = context.getSharedPreferences("installation", Context.MODE_PRIVATE)
         val device = prefs.getString("device", null)?.let(UUID::fromString)
-            ?: UUID.randomUUID().also { prefs.edit().putString("device", it.toString()).apply() }
+            ?: UUID.randomUUID().also { prefs.edit { putString("device", it.toString()) } }
         val failures = if (BuildConfig.DEBUG) BuildConfig.FAIL_PERCENT else 0
         CourseBackend(courseApi(scheme, token, failPercent = failures), device)
     }

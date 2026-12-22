@@ -13,8 +13,8 @@ android {
         applicationId = "ru.klev.diary"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.4.1"
         val failPercent = providers.gradleProperty("klevFailPercent").orNull?.toInt() ?: 0
         require(failPercent in 0..100)
         buildConfigField("int", "FAIL_PERCENT", failPercent.toString())
@@ -27,7 +27,8 @@ android {
     val experiment = providers.gradleProperty("klevProfileFaults").orNull == "true"
     sourceSets.getByName("debug").java.srcDir(if (experiment) "src/experiment" else "src/healthy")
     sourceSets.getByName("release").java.srcDir("src/healthy")
-    sourceSets.getByName("test").assets.srcDir("schemas")
+    // Robolectric loads assets from the tested APK. Keep schemas out of release.
+    sourceSets.getByName("debug").assets.srcDir("schemas")
     testOptions { unitTests.isIncludeAndroidResources = true }
     buildTypes {
         debug {

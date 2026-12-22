@@ -34,6 +34,23 @@ class JournalUiTest {
         ui.onNodeWithContentDescription("Свой цвет").performScrollTo().assertExists()
     }
 
+    @Test fun cancelDeletionAndKeepDataAfterRestart() {
+        waitFor("＋  Добавить рыбалку")
+        ui.onNodeWithText("＋  Добавить рыбалку").performClick()
+        ui.onNodeWithText("Место рыбалки *").performTextInput("Пруд")
+        ui.onNodeWithText("Сохранить").performClick()
+        waitFor("На рыбалке")
+        ui.onNodeWithText("Пруд").performTouchInput { swipeLeft() }
+        waitFor("Удалить рыбалку?")
+        ui.onNodeWithText("Отмена").performClick()
+        ui.activityRule.scenario.recreate()
+        waitFor("Пруд")
+        ui.onNodeWithText("Пруд").performTouchInput { swipeLeft() }
+        waitFor("Удалить рыбалку?")
+        ui.onAllNodesWithText("Удалить").onLast().performClick()
+        waitFor("Первая рыбалка")
+    }
+
     @Test fun createTripAndCheckSections() {
         waitFor("＋  Добавить рыбалку")
         ui.onNodeWithText("＋  Добавить рыбалку").performClick()

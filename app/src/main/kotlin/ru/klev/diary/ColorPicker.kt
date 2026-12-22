@@ -23,12 +23,12 @@ import androidx.compose.ui.tooling.preview.Preview
 private val colors = listOf(-1, 0xFFFF873D.toInt(), 0xFFD8F34B.toInt(),
     0xFF40B99B.toInt(), 0xFF7EABFB.toInt(), 0xFFC665EF.toInt())
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ColorPicker(color: Int, onColor: (Int) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val spectrum = remember { (0..6).map { Color.hsv(it * 60f, 1f, 1f) } }
-    Row(Modifier.horizontalScroll(rememberScrollState())) {
+    FlowRow(Modifier.fillMaxWidth()) {
         (colors + listOf<Int?>(null)).forEachIndexed { index, value ->
             val custom = value == null
             val checked = if (custom) color !in colors else color == value
