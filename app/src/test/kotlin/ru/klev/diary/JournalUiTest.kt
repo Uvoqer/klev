@@ -41,14 +41,60 @@ class JournalUiTest {
         ui.onNodeWithText("Сохранить").performClick()
         waitFor("На рыбалке")
         ui.onNodeWithText("Пруд").performTouchInput { swipeLeft() }
+        waitFor("Удалить")
+        ui.onNodeWithText("Удалить рыбалку?").assertDoesNotExist()
+        ui.onNodeWithText("Удалить").performClick()
         waitFor("Удалить рыбалку?")
         ui.onNodeWithText("Отмена").performClick()
         ui.activityRule.scenario.recreate()
         waitFor("Пруд")
         ui.onNodeWithText("Пруд").performTouchInput { swipeLeft() }
+        waitFor("Удалить")
+        ui.onNodeWithText("Удалить рыбалку?").assertDoesNotExist()
+        ui.onNodeWithText("Удалить").performClick()
         waitFor("Удалить рыбалку?")
         ui.onAllNodesWithText("Удалить").onLast().performClick()
         waitFor("Первая рыбалка")
+    }
+
+    @Test fun confirmedDeletionRecalculatesTotalsForRemainingTrips() {
+        fun record(button: String, place: String, species: String, grams: String) {
+            waitFor(button)
+            ui.onNodeWithText(button).performClick()
+            ui.onNodeWithText("Место рыбалки *").performTextInput(place)
+            ui.onNodeWithText("＋  Добавить улов").performScrollTo().performClick()
+            ui.onNodeWithText("Вид рыбы *").performScrollTo().performTextInput(species)
+            ui.onNodeWithText("Общий вес, г").performScrollTo().performTextInput(grams)
+            ui.onNodeWithText("Сохранить").performClick()
+            waitFor("＋  Рыбалка")
+        }
+        fun requestDeletion() {
+            ui.onNodeWithText("Пруд").performScrollTo().performTouchInput { swipeLeft() }
+            waitFor("Удалить")
+            ui.onNodeWithText("Удалить").performClick()
+            waitFor("Удалить рыбалку?")
+        }
+        fun checkTotals(grams: String, count: String) {
+            ui.onNodeWithText("Статистика").performClick()
+            ui.onNodeWithText(grams).performScrollTo().assertIsDisplayed()
+            ui.onNodeWithText("Всего поймано").performScrollTo().assertIsDisplayed()
+            ui.onAllNodesWithText(count).onFirst().assertIsDisplayed()
+        }
+
+        record("＋  Добавить рыбалку", "Пруд", "Окунь", "350")
+        record("＋  Рыбалка", "Река", "Лещ", "200")
+        checkTotals("550 г", "2 шт.")
+        ui.onNodeWithText("Дневник").performClick()
+        requestDeletion()
+        ui.onNodeWithText("Отмена").performClick()
+        checkTotals("550 г", "2 шт.")
+        ui.onNodeWithText("Дневник").performClick()
+        requestDeletion()
+        ui.onAllNodesWithText("Удалить").onLast().performClick()
+        ui.waitUntil(15000) { ui.onAllNodesWithText("Пруд").fetchSemanticsNodes().isEmpty() }
+        waitFor("Рыбалка удалена")
+        ui.mainClock.advanceTimeBy(6000)
+        checkTotals("200 г", "1 шт.")
     }
 
     @Test fun createTripAndCheckSections() {
