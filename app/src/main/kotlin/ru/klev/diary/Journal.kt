@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -230,19 +231,29 @@ private fun Totals(summary: Summary) {
 @Composable
 private fun TripRow(trip: FishingTrip, edit: () -> Unit, delete: () -> Unit, repeatTrip: () -> Unit,
                     state: JournalState, send: (JournalAction) -> Unit) {
-    val swipe = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
-        if (value == SwipeToDismissBoxValue.EndToStart) delete()
-        false
-    })
+    val swipe = rememberSwipeToDismissBoxState()
+    val scope = rememberCoroutineScope()
     SwipeToDismissBox(state = swipe, enableDismissFromStartToEnd = false,
         backgroundContent = {
             Box(Modifier.fillMaxSize().background(Color(0xFF843A32), RoundedCornerShape(20.dp))
-                .padding(18.dp), contentAlignment = Alignment.CenterEnd) { Text("Удалить") }
+                .padding(12.dp), contentAlignment = Alignment.CenterEnd) {
+                if (swipe.currentValue == SwipeToDismissBoxValue.EndToStart) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { scope.launch { swipe.reset() } }) { Text("Закрыть") }
+                        Button(onClick = {
+                            scope.launch { swipe.reset() }
+                            delete()
+                        }) { Text("Удалить") }
+                    }
+                }
+            }
         }) {
         Surface(shape = RoundedCornerShape(20.dp), color = if (trip.finished) Color(0xFF1E2B2C) else Panel) {
             Column(Modifier.fillMaxWidth().clickable(onClick = edit).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(12.dp).background(Color(trip.color), CircleShape))
+                    Spacer(Modifier.width(8.dp))
                     Text(trip.place, Modifier.weight(1f), fontSize = 21.sp,
                         fontWeight = FontWeight.Bold, color = if (trip.finished) Muted else Foam)
                     Text(if (trip.finished) "Завершена" else "На рыбалке",

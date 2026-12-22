@@ -32,7 +32,7 @@ class KlevApp : Application() {
 class AppGraph(context: Context) {
     private val storage = FileStorage(File(context.filesDir, "trips.json")) { Timber.d(it) }
     private val database = Room.databaseBuilder(context, JournalDatabase::class.java, "journal.db")
-        .addMigrations(MIGRATION_1_2).build()
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("klev"))
     private val log = LogSink { Timber.d(it) }
     private val cache = RoomCache(database.trips(), storage, Dispatchers.IO, log)

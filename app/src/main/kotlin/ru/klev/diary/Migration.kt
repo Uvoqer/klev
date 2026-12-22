@@ -14,6 +14,12 @@ internal val Method.code: Int get() = when (this) {
 internal fun methodByCode(value: Int): Method =
     Method.entries.firstOrNull { it.code == value } ?: error("Unknown method code: $value")
 
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE trips ADD COLUMN color INTEGER NOT NULL DEFAULT -1")
+    }
+}
+
 val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
         // Room wraps the upgrade in a transaction. Preserve children even with foreign keys enabled.

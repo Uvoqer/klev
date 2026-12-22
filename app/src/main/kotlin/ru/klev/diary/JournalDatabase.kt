@@ -22,7 +22,8 @@ data class TripEntity(
     val method: Int,
     val finished: Boolean,
     val note: String,
-    val archiveDay: Long?
+    val archiveDay: Long?,
+    @ColumnInfo(defaultValue = "-1") val color: Int = -1
 )
 
 @Entity(
@@ -50,7 +51,7 @@ data class TripWithCatches(
 )
 
 internal fun FishingTrip.entity() = TripWithCatches(
-    TripEntity(uid.toString(), place, date.toEpochDay(), method.code, finished, note, archiveOn?.toEpochDay()),
+    TripEntity(uid.toString(), place, date.toEpochDay(), method.code, finished, note, archiveOn?.toEpochDay(), color),
     catches.mapIndexed { index, fish ->
         CatchEntity(uid.toString(), index, fish.species, fish.count, fish.totalGrams, fish.bait,
             fish.color, fish.largestGrams)
@@ -62,7 +63,7 @@ internal fun TripWithCatches.domain() = FishingTrip(
     UUID.fromString(trip.uid), trip.finished, trip.note,
     catches.sortedBy { it.position }.map {
         CatchEntry(it.species, it.count, it.totalGrams, it.bait, it.color, it.largestGrams)
-    }, trip.archiveDay?.let(LocalDate::ofEpochDay)
+    }, trip.archiveDay?.let(LocalDate::ofEpochDay), trip.color
 )
 
 @Dao
@@ -117,7 +118,7 @@ abstract class TripDao {
     }
 }
 
-@Database(entities = [TripEntity::class, CatchEntity::class, ImportEntity::class], version = 2, exportSchema = true)
+@Database(entities = [TripEntity::class, CatchEntity::class, ImportEntity::class], version = 3, exportSchema = true)
 abstract class JournalDatabase : RoomDatabase() {
     abstract fun trips(): TripDao
 }

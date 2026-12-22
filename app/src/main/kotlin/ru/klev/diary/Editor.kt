@@ -46,23 +46,51 @@ private data class Draft(
     val finished: Boolean,
     val note: String,
     val lines: List<Line>,
-    val archiveOn: LocalDate?
+    val archiveOn: LocalDate?,
+    val color: Int
 ) : Serializable {
     constructor(t: FishingTrip?) : this(t?.place.orEmpty(), t?.date ?: LocalDate.now(),
         t?.method ?: Method.SPINNING, t?.finished ?: false, t?.note.orEmpty(),
         t?.catches.orEmpty().map {
             Line(species = it.species, count = it.count.toString(), grams = it.totalGrams?.toString().orEmpty(),
                 bait = it.bait, color = it.color, largest = it.largestGrams?.toString().orEmpty())
-        }, t?.archiveOn)
+        }, t?.archiveOn, t?.color ?: -1)
     val valid get() = place.isNotBlank() && lines.all { it.valid }
     fun toTrip(id: UUID) = FishingTrip(place.trim(), date, method, id, finished,
-        note.trim(), lines.map { it.toEntry() }, archiveOn)
+        note.trim(), lines.map { it.toEntry() }, archiveOn, color)
+}
+
+private sealed interface DraftAction {
+    data class Place(val value: String) : DraftAction
+    data class Day(val value: LocalDate) : DraftAction
+    data class Technique(val value: Method) : DraftAction
+    data class Note(val value: String) : DraftAction
+    data class Finished(val value: Boolean) : DraftAction
+    data class Archive(val value: LocalDate?) : DraftAction
+    data class Mark(val value: Int) : DraftAction
+    data class Add(val line: Line) : DraftAction
+    data class Update(val line: Line) : DraftAction
+    data class Remove(val key: String) : DraftAction
+}
+
+private fun Draft.reduce(action: DraftAction): Draft = when (action) {
+    is DraftAction.Place -> copy(place = action.value)
+    is DraftAction.Day -> copy(date = action.value)
+    is DraftAction.Technique -> copy(method = action.value)
+    is DraftAction.Note -> copy(note = action.value)
+    is DraftAction.Finished -> copy(finished = action.value)
+    is DraftAction.Archive -> copy(archiveOn = action.value)
+    is DraftAction.Mark -> copy(color = action.value)
+    is DraftAction.Add -> copy(lines = lines + action.line)
+    is DraftAction.Update -> copy(lines = lines.map { if (it.key == action.line.key) action.line else it })
+    is DraftAction.Remove -> copy(lines = lines.filterNot { it.key == action.key })
 }
 
 @Composable
 fun Editor(trip: FishingTrip?, template: FishingTrip?, saving: Boolean, onBack: () -> Unit, onSave: (FishingTrip) -> Unit) {
     val original = rememberSaveable { Draft(trip ?: template?.repeatAt(LocalDate.now())) }
     var draft by rememberSaveable { mutableStateOf(original) }
+    fun dispatch(action: DraftAction) { draft = draft.reduce(action) }
     var discard by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val list = rememberLazyListState()
@@ -86,13 +114,13 @@ fun Editor(trip: FishingTrip?, template: FishingTrip?, saving: Boolean, onBack: 
                     Text(if (trip == null) "Новая рыбалка" else "Моя рыбалка",
                         fontSize = 26.sp, fontWeight = FontWeight.Bold,
                         color = if (draft.finished) Muted else Foam)
-                    OutlinedTextField(draft.place, { draft = draft.copy(place = it) },
+                    OutlinedTextField(draft.place, { dispatch(DraftAction.Place(it)) },
                         Modifier.fillMaxWidth(), label = { Text("Место рыбалки *") },
                         placeholder = { Text("Например, озеро Шарташ") }, singleLine = true)
                     OutlinedButton(onClick = {
                         val day = draft.date
                         DatePickerDialog(context, { _, y, m, d ->
-                            draft = draft.copy(date = LocalDate.of(y, m + 1, d))
+                            dispatch(DraftAction.Day(LocalDate.of(y, m + 1, d)))
                         }, day.year, day.monthValue - 1, day.dayOfMonth).show()
                     }) { Text(draft.date.format(dayFormat) + "   ·   Изменить") }
                     Text("Способ ловли", color = Muted)
@@ -100,18 +128,20 @@ fun Editor(trip: FishingTrip?, template: FishingTrip?, saving: Boolean, onBack: 
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Method.entries.forEach { method ->
                             FilterChip(selected = draft.method == method, onClick = {
-                                draft = draft.copy(method = method)
+                                dispatch(DraftAction.Technique(method))
                             }, label = { Text(method.title) })
                         }
                     }
-                    OutlinedTextField(draft.note, { draft = draft.copy(note = it) },
+                    OutlinedTextField(draft.note, { dispatch(DraftAction.Note(it)) },
                         Modifier.fillMaxWidth(), minLines = 2,
                         label = { Text("Заметки") }, placeholder = { Text("Погода, глубина, время клёва…") })
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Рыбалка завершена", Modifier.weight(1f))
-                        Switch(draft.finished, { draft = draft.copy(finished = it) })
+                        Switch(draft.finished, { dispatch(DraftAction.Finished(it)) })
                     }
-                    ArchiveDate(draft.archiveOn) { draft = draft.copy(archiveOn = it) }
+                    Text("Метка рыбалки", color = Muted)
+                    ColorPicker(draft.color, "Свой цвет рыбалки") { dispatch(DraftAction.Mark(it)) }
+                    ArchiveDate(draft.archiveOn) { dispatch(DraftAction.Archive(it)) }
                     HorizontalDivider()
                     Text("Улов", fontSize = 21.sp, fontWeight = FontWeight.Bold)
                     if (draft.lines.isEmpty()) Text("Можно сохранить и без улова.", color = Muted)
@@ -119,14 +149,14 @@ fun Editor(trip: FishingTrip?, template: FishingTrip?, saving: Boolean, onBack: 
             }
             itemsIndexed(draft.lines, key = { _, row -> row.key }) { index, row ->
                 CatchForm(index, row, change = { updated ->
-                    draft = draft.copy(lines = draft.lines.map { if (it.key == row.key) updated else it })
+                    dispatch(DraftAction.Update(updated))
                 }, remove = {
-                    draft = draft.copy(lines = draft.lines.filterNot { it.key == row.key })
+                    dispatch(DraftAction.Remove(row.key))
                 })
             }
             item {
                 OutlinedButton(onClick = {
-                    draft = draft.copy(lines = draft.lines + Line())
+                    dispatch(DraftAction.Add(Line()))
                     val target = draft.lines.size
                     scope.launch { list.animateScrollToItem(target) }
                 }, modifier = Modifier.fillMaxWidth()) { Text("＋  Добавить улов") }

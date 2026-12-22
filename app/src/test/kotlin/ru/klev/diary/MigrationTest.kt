@@ -46,10 +46,13 @@ class MigrationTest {
         helper.runMigrationsAndValidate(name, 2, true, MIGRATION_1_2).close()
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.databaseBuilder(context, JournalDatabase::class.java, name)
-            .addMigrations(MIGRATION_1_2).build()
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
         try {
             runBlocking {
                 assertEquals(expected, db.trips().observe().first().map { it.domain() })
+                val marked = expected.first().copy(color = 0xff225588.toInt())
+                db.trips().save(marked.entity())
+                assertEquals(marked, db.trips().find(marked.uid.toString())?.domain())
                 assertEquals(2, db.trips().imported()?.skipped)
                 db.trips().delete(expected.first().uid.toString())
                 assertEquals(2, db.trips().observe().first().size)

@@ -26,8 +26,9 @@ class DiaryTest {
 
     @Test fun roundTripAndDefaults() {
         assertFalse(first.json.has("method"))
+        assertFalse(first.json.has("color"))
         assertFalse(first.json.getJSONArray("catches").getJSONObject(0).has("color"))
-        listOf(first, second, first.copy(catches = emptyList())).forEach {
+        listOf(first, second, first.copy(catches = emptyList(), color = -660511)).forEach {
             assertEquals(it, FishingTrip.parse(JSONObject(it.json.toString())))
         }
     }

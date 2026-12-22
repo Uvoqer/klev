@@ -25,7 +25,7 @@ private val colors = listOf(-1, 0xFFFF873D.toInt(), 0xFFD8F34B.toInt(),
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun ColorPicker(color: Int, onColor: (Int) -> Unit) {
+fun ColorPicker(color: Int, customLabel: String = "Свой цвет", onColor: (Int) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val spectrum = remember { (0..6).map { Color.hsv(it * 60f, 1f, 1f) } }
     FlowRow(Modifier.fillMaxWidth()) {
@@ -34,7 +34,7 @@ fun ColorPicker(color: Int, onColor: (Int) -> Unit) {
             val checked = if (custom) color !in colors else color == value
             val brush = if (custom && !checked) Brush.sweepGradient(spectrum) else SolidColor(Color(value ?: color))
             Box(Modifier.size(48.dp).semantics {
-                contentDescription = if (custom) "Свой цвет" else "Цвет ${index + 1}"
+                contentDescription = if (custom) customLabel else "Цвет ${index + 1}"
                 selected = checked
             }.combinedClickable(onClick = { if (value == null) open = true else onColor(value) },
                 onLongClick = { open = true }), contentAlignment = Alignment.Center) {
@@ -66,7 +66,7 @@ fun ColorPicker(color: Int, onColor: (Int) -> Unit) {
                 scaleY = scaleX
                 rotationZ = (progress - 1f) * 32f
                 alpha = (progress * 2f).coerceIn(0f, 1f)
-            }, title = { Text("Цвет приманки") },
+            }, title = { Text("Выбор цвета") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

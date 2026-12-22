@@ -29,7 +29,8 @@ data class FishingTrip(
     val finished: Boolean = false,
     val note: String = "",
     val catches: List<CatchEntry> = emptyList(),
-    val archiveOn: LocalDate? = null
+    val archiveOn: LocalDate? = null,
+    val color: Int = -1
 ) {
     init { require(place.isNotBlank()) }
     fun archivedOn(day: LocalDate): Boolean = archiveOn?.let { !day.isBefore(it) } ?: false
